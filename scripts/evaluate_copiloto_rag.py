@@ -88,7 +88,11 @@ def check(answer, expected, case):
         errors.append("filtros, medida ou denominador divergentes")
     elif not math.isclose(indicator["valor"], target["valor"], rel_tol=1e-9, abs_tol=1e-9):
         errors.append("valor divergente")
-    if case.simular_falha and not any(step["resultado"].get("erro", "").endswith("HTTP 503") for step in steps):
+    if case.simular_falha and not any(
+        step["ferramenta"] == "consultar_indicadores"
+        and step["resultado"].get("erro", "").endswith("HTTP 503")
+        for step in steps
+    ):
         errors.append("o caso não registrou a resposta HTTP 503")
     return errors
 

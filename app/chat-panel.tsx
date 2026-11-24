@@ -4,30 +4,32 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowRight, MessageCircle, Send, X } from "lucide-react";
 import { dateLabel, describeDifference, integers } from "../lib/presentation";
-import type { ChatAnswer, OrderView } from "../lib/types";
+import type { ManagementChatAnswer } from "../lib/management-chat";
+import type { ManagementOrderView } from "../lib/management-types";
 
 const suggestions = [
-  "Quantas entregas chegaram no prazo?",
+  "Como a taxa de atraso mudou?",
+  "Qual rota teve a maior alta na taxa?",
   "Quais pedidos atrasaram mais de 7 dias?",
-  "Qual mês do histórico teve mais atrasos?",
 ];
 
 type Turn = {
   question: string;
-  answer?: ChatAnswer;
+  answer?: ManagementChatAnswer;
   error?: string;
 };
 
 export function ChatPanel({
-  open, scope, view, onClose, onShowOrders,
+  open, scope, view, minVolume, onClose, onShowOrders,
 }: {
   open: boolean;
   scope: string;
-  view: OrderView;
+  view: ManagementOrderView;
+  minVolume: number;
   onClose: () => void;
-  onShowOrders: (view: OrderView) => void;
+  onShowOrders: (view: ManagementOrderView) => void;
 }) {
-  const [configured, setConfigured] = useState<boolean | null>(null);
+  const [available, setAvailable] = useState(true);
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
@@ -40,9 +42,11 @@ export function ChatPanel({
       .then(async (response) => {
         if (!response.ok) return;
         const result = await response.json() as { configured: boolean };
-        setConfigured(result.configured);
+        if (!controller.signal.aborted) setAvailable(result.configured);
       })
-      .catch(() => {});
+      .catch(() => {
+        // The POST can still report availability if this status request fails.
+      });
     return () => controller.abort();
   }, [open]);
 
@@ -52,7 +56,7 @@ export function ChatPanel({
 
   async function send(value: string) {
     const question = value.trim();
-    if (!question || busy || configured === false) return;
+    if (!question || busy || !available) return;
     setBusy(true);
     setDraft("");
     const history = turns.filter((turn) => turn.answer).slice(-3).map((turn) => turn.question);
@@ -62,17 +66,17 @@ export function ChatPanel({
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, view, history }),
+        body: JSON.stringify({ question, view, minVolume, history }),
       });
       if (response.ok) {
-        result = { answer: await response.json() as ChatAnswer };
+        result = { answer: await response.json() as ManagementChatAnswer };
       } else {
         const body = await response.json().catch(() => null) as { error?: unknown } | null;
         const fallback = response.status === 429
           ? "Limite de perguntas atingido. Aguarde um minuto para tentar novamente."
           : "Não foi possível enviar a pergunta.";
         result = { error: typeof body?.error === "string" ? body.error : fallback };
-        if (response.status === 503) setConfigured(false);
+        if (response.status === 503) setAvailable(false);
       }
     } catch {
       result = { error: "A conexão foi interrompida. Envie a pergunta novamente." };
@@ -101,14 +105,14 @@ export function ChatPanel({
       </header>
 
       <div className="chat-messages" ref={messages} role="log" aria-label="Conversa com o Copiloto">
-        {configured === false && (
+        {!available && (
           <div className="chat-notice">O chat está indisponível no momento. Os filtros e a tabela de pedidos continuam disponíveis no painel.</div>
         )}
         {!turns.length && (
           <div className="chat-welcome">
-            <p>Pergunte sobre as entregas dos filtros atuais ou indique outro estado e mês.</p>
+            <p>Pergunte sobre o recorte atual ou indique outra rota e período de compra.</p>
             {suggestions.map((question) => (
-              <button type="button" key={question} disabled={configured === false || busy} onClick={() => void send(question)}>
+              <button type="button" key={question} disabled={!available || busy} onClick={() => void send(question)}>
                 {question}<ArrowRight size={14} aria-hidden="true" />
               </button>
             ))}
@@ -125,9 +129,9 @@ export function ChatPanel({
                   <div className="chat-evidence">
                     <h3>Pedidos do recorte</h3>
                     <ul>
-                      {answer.evidence.orders.map(([id, uf, promised, delivered, days]) => (
+                      {answer.evidence.orders.map(([id, origin, destination, , , promised, delivered, days]) => (
                         <li key={id}>
-                          <span><code title={id}>{id.slice(0, 8)}</code> · {uf}</span>
+                          <span><code title={id}>{id.slice(0, 8)}</code> · {origin === "MULTI" ? "Múltiplas UFs" : origin === "UNKNOWN" ? "?" : origin} → {destination}</span>
                           <span>{dateLabel(promised)} → {dateLabel(delivered)}</span>
                           <span>{describeDifference(days)}</span>
                         </li>
@@ -151,8 +155,8 @@ export function ChatPanel({
       <form className="chat-form" onSubmit={submit}>
         <label className="sr-only" htmlFor="chat-question">Pergunta sobre as entregas</label>
         <input id="chat-question" value={draft} onChange={(event) => setDraft(event.target.value)}
-          placeholder="Pergunte sobre as entregas" maxLength={500} disabled={configured === false} />
-        <button type="submit" aria-label="Enviar pergunta" disabled={busy || configured === false || !draft.trim()}><Send size={17} /></button>
+          placeholder="Pergunte sobre as entregas" maxLength={500} disabled={!available} />
+        <button type="submit" aria-label="Enviar pergunta" disabled={busy || !available || !draft.trim()}><Send size={17} /></button>
       </form>
     </aside>
   );

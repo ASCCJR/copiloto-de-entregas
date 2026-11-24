@@ -6,8 +6,12 @@ const nextConfig: NextConfig = {
     return [{ source: "/", destination: portfolioUrl, permanent: true }];
   },
   outputFileTracingIncludes: {
-    "/copiloto": ["./data/deliveries.json"],
-    "/api/*": ["./data/deliveries.json"],
+    "/copiloto": ["./data/management.json"],
+    "/api/chat": ["./data/deliveries.json", "./data/management.json"],
+    "/api/gestao": ["./data/management.json"],
+    "/api/pedidos-gestao": ["./data/management.json"],
+    "/api/indicadores": ["./data/deliveries.json"],
+    "/api/pedidos": ["./data/deliveries.json"],
   },
 };
 

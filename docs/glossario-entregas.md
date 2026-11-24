@@ -6,7 +6,7 @@ O painel considera pedidos com status entregue, UF identificada e as datas estim
 
 ## Mês da entrega
 
-Os filtros mensais usam a data real de entrega, no formato AAAA-MM. A data da compra e a data prometida ficam fora da definição do mês do painel. A UF corresponde ao estado do comprador.
+A API de indicadores usa o mês da data real de entrega, no formato AAAA-MM. A UF corresponde ao estado do comprador. A visão de gestão tem um filtro próprio de período, baseado na data da compra.
 
 ## Entrega atrasada
 
@@ -22,4 +22,4 @@ A taxa de atraso é o percentual de entregas atrasadas entre todas as entregas e
 
 ## Cobertura da API de indicadores
 
-A API de indicadores permite filtrar por UF e mês de entrega. A origem dos dados é o histórico da Olist. Campos como tipo de veículo, transportadora, modalidade de frete e causa de atraso ficam fora das dimensões disponíveis para consulta.
+A API de indicadores consultada por esta extensão permite filtrar por UF e mês de entrega. A origem dos dados é o histórico da Olist. Campos como tipo de veículo, transportadora, modalidade de frete e causa de atraso ficam fora das dimensões disponíveis para consulta.

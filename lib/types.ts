@@ -36,15 +36,6 @@ export type OrderPage = {
   pages: number;
 };
 
-export type DataInfo = {
-  source: string;
-  sourceOrders: number;
-  firstDelivery: string;
-  lastDelivery: string;
-  stateOptions: string[];
-  monthOptions: string[];
-};
-
 export type ChatAnswer = {
   answer: string;
   evidence?: {

@@ -1,3 +1,5 @@
+import type { ManagementPeriod, ManagementScope } from "./management-types";
+
 export const integers = new Intl.NumberFormat("pt-BR");
 export const decimals = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const months = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -17,6 +19,28 @@ export function monthLabel(month: string) {
 
 export function dateLabel(date: string) {
   return date.split("-").reverse().join("/");
+}
+
+export function placeLabel(code: string) {
+  if (code === "MULTI") return "Múltiplas UFs";
+  if (code === "UNKNOWN") return "UF não informada";
+  return stateNames[code] ?? code;
+}
+
+export function routeLabel(origin: string, destination: string) {
+  const originLabel = origin.length === 2 ? origin : placeLabel(origin);
+  return `${originLabel} → ${destination}`;
+}
+
+export function periodLabel({ start, end }: ManagementPeriod) {
+  return `${dateLabel(start)} a ${dateLabel(end)}`;
+}
+
+export function scopeLabel({ origin, destination }: ManagementScope) {
+  if (origin && destination) return routeLabel(origin, destination);
+  if (origin) return `Origem ${placeLabel(origin)}`;
+  if (destination) return `Destino ${placeLabel(destination)}`;
+  return "Brasil";
 }
 
 export function rateLabel(rate: number | null) {

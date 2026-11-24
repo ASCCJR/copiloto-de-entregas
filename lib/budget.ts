@@ -1,21 +1,19 @@
 import { BlobError, BlobPreconditionFailedError, get, put } from "@vercel/blob";
 import { randomUUID } from "node:crypto";
+import type { ChatUsage } from "./chat-provider";
+import type { ChatPricing } from "./chat-settings";
 
 // Integer nanodollars keep reservations and refunds exact across concurrent requests.
 export const MONTHLY_CHAT_BUDGET = 5_000_000_000;
-export const PUBLIC_CHAT_MODEL = "gpt-5.4-mini-2026-03-17";
-export const MAX_CHAT_OUTPUT_TOKENS = 900;
-const MAX_INPUT_TOKENS = 400_000;
-const INPUT_PRICE = 750;
-const OUTPUT_PRICE = 4500;
-export const MAX_REQUEST_COST = MAX_INPUT_TOKENS * INPUT_PRICE + MAX_CHAT_OUTPUT_TOKENS * OUTPUT_PRICE;
+// Pending entries created before model profiles were stored as UUIDs without an amount.
+const LEGACY_RESERVATION_COST = 304_050_000;
+const reservationPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?::([1-9]\d*))?$/;
 const MAX_ATTEMPTS = 6;
 
-type Usage = { input_tokens: number; output_tokens: number };
 type Ledger = { reservedAndUsed: number; pending: string[] };
 type Snapshot = { ledger: Ledger; etag: string };
 
-export type BudgetStore = {
+type BudgetStore = {
   read: (key: string) => Promise<Snapshot | null>;
   write: (key: string, ledger: Ledger, etag: string | undefined) => Promise<boolean>;
 };
@@ -23,11 +21,20 @@ export type BudgetStore = {
 export class BudgetUnavailable extends Error {}
 
 function validate(ledger: Ledger) {
-  if (!ledger || !Number.isSafeInteger(ledger.reservedAndUsed) || ledger.reservedAndUsed > MONTHLY_CHAT_BUDGET
-    || !Array.isArray(ledger.pending) || ledger.pending.some((id) => typeof id !== "string")
-    || new Set(ledger.pending).size !== ledger.pending.length
-    || ledger.reservedAndUsed < ledger.pending.length * MAX_REQUEST_COST) {
+  if (!ledger || !Number.isSafeInteger(ledger.reservedAndUsed) || ledger.reservedAndUsed < 0
+    || ledger.reservedAndUsed > MONTHLY_CHAT_BUDGET || !Array.isArray(ledger.pending)
+    || new Set(ledger.pending).size !== ledger.pending.length) {
     throw new BudgetUnavailable("Invalid monthly ledger");
+  }
+  let availableForPending = ledger.reservedAndUsed;
+  for (const id of ledger.pending) {
+    const match = typeof id === "string" ? reservationPattern.exec(id) : null;
+    if (!match) throw new BudgetUnavailable("Invalid pending reservation");
+    const amount = match[1] ? Number(match[1]) : LEGACY_RESERVATION_COST;
+    if (!Number.isSafeInteger(amount) || amount > availableForPending) {
+      throw new BudgetUnavailable("Invalid pending reservation cost");
+    }
+    availableForPending -= amount;
   }
   return ledger;
 }
@@ -77,24 +84,30 @@ export function monthlyBudgetKey(scope: "production" | "preview", now = new Date
   return `copiloto/monthly-budget/${scope}/${now.toISOString().slice(0, 7)}.json`;
 }
 
-export async function reserveChatBudget(store: BudgetStore, key: string) {
-  const reservation = randomUUID();
+export async function reserveChatBudget(store: BudgetStore, key: string, pricing: ChatPricing) {
+  const { maxInputTokens, maxOutputTokens, inputNanodollarsPerToken, outputNanodollarsPerToken } = pricing;
+  const maxRequestCost = maxInputTokens * inputNanodollarsPerToken + maxOutputTokens * outputNanodollarsPerToken;
+  if (![maxInputTokens, maxOutputTokens, inputNanodollarsPerToken, outputNanodollarsPerToken]
+    .every((value) => Number.isSafeInteger(value) && value > 0) || !Number.isSafeInteger(maxRequestCost)) {
+    throw new BudgetUnavailable("Invalid model pricing");
+  }
+  const reservation = `${randomUUID()}:${maxRequestCost}`;
   const accepted = await updateLedger(store, key, (ledger) => {
-    const reservedAndUsed = ledger.reservedAndUsed + MAX_REQUEST_COST;
+    const reservedAndUsed = ledger.reservedAndUsed + maxRequestCost;
     if (reservedAndUsed > MONTHLY_CHAT_BUDGET) return null;
     return { reservedAndUsed, pending: [...ledger.pending, reservation] };
   });
   if (!accepted) return null;
 
-  return async function settle(usage: Usage | null | undefined) {
-    if (!usage || !Number.isSafeInteger(usage.input_tokens) || usage.input_tokens < 0 || usage.input_tokens > MAX_INPUT_TOKENS
-      || !Number.isSafeInteger(usage.output_tokens) || usage.output_tokens < 0 || usage.output_tokens > MAX_CHAT_OUTPUT_TOKENS) return;
+  return async function settle(usage: ChatUsage | undefined) {
+    if (!usage || !Number.isSafeInteger(usage.inputTokens) || usage.inputTokens < 0 || usage.inputTokens > maxInputTokens
+      || !Number.isSafeInteger(usage.outputTokens) || usage.outputTokens < 0 || usage.outputTokens > maxOutputTokens) return;
     // Cached input is charged at the full input price in this ledger.
-    const cost = usage.input_tokens * INPUT_PRICE + usage.output_tokens * OUTPUT_PRICE;
+    const cost = usage.inputTokens * inputNanodollarsPerToken + usage.outputTokens * outputNanodollarsPerToken;
     await updateLedger(store, key, (ledger) => {
       if (!ledger.pending.includes(reservation)) return null;
       return {
-        reservedAndUsed: ledger.reservedAndUsed - MAX_REQUEST_COST + cost,
+        reservedAndUsed: ledger.reservedAndUsed - maxRequestCost + cost,
         pending: ledger.pending.filter((id) => id !== reservation),
       };
     });

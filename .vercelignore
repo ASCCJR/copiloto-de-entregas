@@ -4,6 +4,7 @@
 !/data
 /data/*
 !/data/deliveries.json
+!/data/management.json
 !/package.json
 !/pnpm-lock.yaml
 !/next.config.ts

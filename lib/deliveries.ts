@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Counts, DataInfo, Delivery, DeliveryStatus, Filters, OrderPage, OrderSort, Summary } from "./types";
+import type { Counts, Delivery, DeliveryStatus, Filters, OrderPage, OrderSort, Summary } from "./types";
 
 type Totals = Omit<Counts, "rate">;
 const reportStatus = (days: number) => days < 0 ? "early" : days === 0 ? "onDate" : "late";
@@ -17,11 +17,11 @@ export function isDelayThreshold(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-type Dataset = Pick<DataInfo, "source" | "sourceOrders" | "firstDelivery" | "lastDelivery"> & {
-  deliveries: Delivery[];
-};
+type Dataset = { deliveries: Delivery[] };
+type FilterOptions = { states: Set<string>; months: Set<string> };
 
 let dataset: Dataset | undefined;
+let filterOptions: FilterOptions | undefined;
 
 function getDataset() {
   dataset ??= JSON.parse(
@@ -30,16 +30,22 @@ function getDataset() {
   return dataset;
 }
 
-export function getDataInfo(): DataInfo {
-  const { source, sourceOrders, firstDelivery, lastDelivery, deliveries } = getDataset();
-  return {
-    source,
-    sourceOrders,
-    firstDelivery,
-    lastDelivery,
-    stateOptions: [...new Set(deliveries.map((order) => order[1]))].sort(),
-    monthOptions: [...new Set(deliveries.map((order) => order[3].slice(0, 7)))].sort(),
-  };
+export function readKnownDeliveryScope(state: unknown, month: unknown): Filters | null {
+  if (typeof state !== "string" || typeof month !== "string") return null;
+  if (!state && !month) return { state, month };
+
+  // The chat checks data coverage. Historical GET endpoints accept filters with no matching orders.
+  if (!filterOptions) {
+    const states = new Set<string>();
+    const months = new Set<string>();
+    for (const [, orderState, , delivered] of getDataset().deliveries) {
+      states.add(orderState);
+      months.add(delivered.slice(0, 7));
+    }
+    filterOptions = { states, months };
+  }
+  if ((state && !filterOptions.states.has(state)) || (month && !filterOptions.months.has(month))) return null;
+  return { state, month };
 }
 
 export function readFilters(params: URLSearchParams): Filters | null {

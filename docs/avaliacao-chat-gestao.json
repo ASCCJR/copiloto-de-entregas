@@ -1,0 +1,73 @@
+{
+  "data": "2026-11-24",
+  "ambiente": "demo pública na Vercel",
+  "modelo_exibido": "GPT-5.4 mini · OpenAI",
+  "entregas_base": 96470,
+  "sha256_arquivo_olist": "967e41e04fc306fe604e2a693f488995a8b41e5047418f8a5c8e4abd6deca784",
+  "aprovados": 3,
+  "casos": [
+    {
+      "caso": "Taxa de atraso entre períodos",
+      "pergunta": "Como a taxa de atraso mudou em relação ao período anterior?",
+      "gabarito": [
+        "Foram 389 atrasos em 6.578 entregas (5,9%), ante 249 atrasos em 4.438 entregas (5,6%) de 07/12/2017 a 03/01/2018.",
+        "Variação de +0,3 p.p."
+      ],
+      "recorte_esperado": {
+        "start": "2018-01-04",
+        "end": "2018-01-31",
+        "origin": "",
+        "destination": "",
+        "status": "late",
+        "sort": "delay",
+        "minDelay": 0
+      },
+      "pedidos_esperados": 389,
+      "resposta": "Brasil · compras de 04/01/2018 a 31/01/2018. Foram 389 atrasos em 6.578 entregas (5,9%), ante 249 atrasos em 4.438 entregas (5,6%) de 07/12/2017 a 03/01/2018. Variação de +0,3 p.p..",
+      "falhas": []
+    },
+    {
+      "caso": "Rota com maior alta",
+      "pergunta": "Qual rota teve a maior alta na taxa de atraso?",
+      "gabarito": [
+        "SP → CE teve a maior alta (+12,4 p.p.).",
+        "Foram 8 atrasos em 56 entregas (14,3%), ante 1 atrasos em 54 entregas (1,9%) de 07/12/2017 a 03/01/2018."
+      ],
+      "recorte_esperado": {
+        "start": "2018-01-04",
+        "end": "2018-01-31",
+        "origin": "SP",
+        "destination": "CE",
+        "status": "late",
+        "sort": "delay",
+        "minDelay": 0
+      },
+      "pedidos_esperados": 8,
+      "resposta": "Brasil · compras de 04/01/2018 a 31/01/2018. SP → CE teve a maior alta (+12,4 p.p.). Foram 8 atrasos em 56 entregas (14,3%), ante 1 atrasos em 54 entregas (1,9%) de 07/12/2017 a 03/01/2018.",
+      "falhas": []
+    },
+    {
+      "caso": "Mediana por etapa em SP → CE",
+      "pergunta": "Como mudou a mediana de coleta até a entrega na rota de SP para CE?",
+      "gabarito": [
+        "SP → CE",
+        "Pela mediana",
+        "compra até coleta passou de 3 dias para 3 dias",
+        "coleta até entrega de 15 dias para 17 dias",
+        "Amostra de 54 e 56 pedidos"
+      ],
+      "recorte_esperado": {
+        "start": "2018-01-04",
+        "end": "2018-01-31",
+        "origin": "SP",
+        "destination": "CE",
+        "status": "all",
+        "sort": "recent",
+        "minDelay": 0
+      },
+      "pedidos_esperados": 56,
+      "resposta": "SP → CE · compras de 04/01/2018 a 31/01/2018. Pela mediana, de 07/12/2017 a 03/01/2018 para o período selecionado, compra até coleta passou de 3 dias para 3 dias, e coleta até entrega de 15 dias para 17 dias. Amostra de 54 e 56 pedidos, respectivamente.",
+      "falhas": []
+    }
+  ]
+}
