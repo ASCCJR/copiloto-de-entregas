@@ -38,24 +38,24 @@ No histórico, **São Paulo** teve o maior volume de atrasos (**1.820 em 40.494 
 
 ## O que o chat consulta
 
-**Na demo**, o GPT recebe a pergunta, os filtros do painel e um histórico curto de perguntas. Ele escolhe uma consulta à base tratada da Olist (`data/management.json`). Mantive os cálculos no servidor para que painel e chat usem as mesmas regras de pontualidade. Quando a resposta inclui evidências, o chat mostra uma amostra e abre a tabela no mesmo recorte.
+**No chat da demo**, o modelo configurado recebe a pergunta, os filtros do painel e um histórico curto de perguntas. Ele seleciona a consulta. O servidor calcula a resposta na base tratada da Olist (`data/management.json`), com as mesmas regras de pontualidade do painel. Quando há pedidos associados à resposta, o chat mostra uma amostra e permite abrir a tabela no mesmo recorte.
 
 **Na extensão em Python**, executada localmente pela linha de comando, o RAG recupera trechos do glossário por similaridade semântica com embeddings. O glossário fornece definições, como o que conta como atraso. A API de indicadores (`/api/indicadores`) fornece os números, e a resposta pode citar as seções consultadas. [Ver o glossário](docs/glossario-entregas.md)
 
-## Arquitetura e validação
+## Arquitetura
 
 CSV da Olist → tratamento em Python → bases JSON → painel e consultas no servidor.
 
-| Tecnologia | Uso no projeto |
+| Camada | Uso no projeto |
 | --- | --- |
-| Python, pandas, Matplotlib e Jupytext | Preparação dos dados e EDA reproduzível, com o `.py` como fonte do notebook. |
-| Next.js, React e TypeScript | Interface, filtros, APIs e cálculo dos indicadores no servidor. |
-| OpenAI GPT-5.4 mini | Interpretação de perguntas e seleção da consulta na demo. |
-| Vercel e Vercel Blob | Hospedagem e armazenamento do contador de orçamento do chat. |
+| **Dados e análise** | Python, pandas, Matplotlib e Jupytext para preparar as bases e reproduzir a EDA. |
+| **Painel e APIs** | Next.js, React e TypeScript para navegação, filtros e cálculo dos indicadores no servidor. |
+| **IA do chat** | Adaptadores de modelos de linguagem para interpretar a pergunta e selecionar a consulta. O provedor e o modelo são configuráveis. |
+| **Infraestrutura** | Vercel para hospedar o app e Vercel Blob para armazenar o contador de gastos do chat. |
 
-Em 24/11/2026, o chat da demo passou em **3 de 3 casos de gestão**. O gabarito foi recalculado a partir da Olist. A avaliação conferiu a comparação nacional, a rota com maior alta e a mediana por etapa em SP → CE, além dos filtros, totais e amostras na tabela de pedidos. [Ver o registro da avaliação](docs/avaliacao-chat-gestao.json)
+## Validação
 
-O próximo teste de uso seria medir tempo e acerto ao fazer a mesma investigação em uma planilha e no Copiloto.
+A comparação de períodos, o ranking e o diagnóstico por rota são verificados com resultados de referência calculados a partir da Olist. A avaliação do chat confere a resposta, o recorte e o total de pedidos, e compara a amostra devolvida com a tabela. O GitHub Actions compila o painel e confere as APIs com dados sintéticos. [Método e registro da avaliação](docs/guia-tecnico.md#avaliação-do-chat-de-gestão)
 
 ## Rodar localmente
 

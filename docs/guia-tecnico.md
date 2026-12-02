@@ -35,7 +35,9 @@ Nas rotas de pedidos, `status` aceita `all`, `early`, `onDate`, `byDate` ou `lat
 
 ## Configuração e testes do chat
 
-Em `pnpm dev`, configure `OPENAI_API_KEY` no ambiente ou em `.env.local` e reinicie o servidor. O modelo padrão é `gpt-5.4-mini-2026-03-17`. Para desenvolver com Gemini, defina `COPILOTO_CHAT_MODEL=gemini-3.5-flash-lite` e `GEMINI_API_KEY`. Os perfis definem o provedor, o modelo, o nome exibido, os limites e o preço por token. [Configuração do chat](../lib/chat-settings.ts)
+O chat web tem adaptadores para OpenAI e Gemini. Os adaptadores usam um formato comum para a consulta selecionada e o consumo de tokens. Para integrar um provedor como Groq, implemente esse contrato e registre um perfil com modelo, limites e preços por token. [Contrato do adaptador](../lib/chat-provider.ts) · [Perfis disponíveis](../lib/chat-settings.ts)
+
+Em `pnpm dev`, configure `OPENAI_API_KEY` no ambiente ou em `.env.local` e reinicie o servidor. O modelo padrão é `gpt-5.4-mini-2026-03-17`. Para desenvolver com Gemini, defina `COPILOTO_CHAT_MODEL=gemini-3.5-flash-lite` e `GEMINI_API_KEY`. Com o chat configurado, o painel exibe o modelo ativo.
 
 Em ambiente local sem medição de orçamento, `OPENAI_MODEL` permite testar outro modelo quando `COPILOTO_CHAT_MODEL` estiver ausente. O modelo deve aceitar chamadas de função na Responses API com `reasoning.effort` igual a `low`.
 
@@ -65,9 +67,11 @@ uv run --locked python scripts/evaluate_management_chat.py --url http://127.0.0.
 
 Sem `--url`, o script imprime o gabarito. Com a URL, faz três chamadas ao chat e confere os números, os filtros e a amostra. Em seguida, consulta a API da tabela com o recorte devolvido pelo chat e compara o total e os três primeiros pedidos com o gabarito. [Registro da rodada na demo pública](avaliacao-chat-gestao.json)
 
+Ao trocar de provedor ou modelo, rode a avaliação com o novo perfil em um ambiente de prévia. Compare respostas e recortes com o mesmo gabarito e registre latência e custo por consulta.
+
 ## Extensão local com RAG
 
-O [script da extensão](../scripts/copiloto_rag.py) usa embeddings da OpenAI para recuperar definições do [glossário](glossario-entregas.md) e consulta `/api/indicadores` para obter números históricos. O modelo recebe os resultados das ferramentas antes de formular a resposta. A saída inclui as seções citadas, o recorte do indicador e a sequência de consultas.
+A extensão local tem configuração própria. Ela usa modelos da OpenAI para recuperar definições do glossário por embeddings e formular a resposta. Os números históricos vêm de `/api/indicadores`. A saída inclui as seções citadas, o recorte do indicador e a sequência de consultas. [Script da extensão](../scripts/copiloto_rag.py) · [Glossário](glossario-entregas.md)
 
 Com o painel local em execução e o ambiente Python preparado, configure `OPENAI_API_KEY`. Estes comandos fazem chamadas à API da OpenAI.
 
