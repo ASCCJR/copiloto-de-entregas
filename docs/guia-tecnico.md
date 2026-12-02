@@ -2,7 +2,7 @@
 
 ## Execução local
 
-Use a sequência para Node.js 24, pnpm 11 e Python 3.12 no [README](../README.md#rodar-localmente). Os arquivos `pnpm-lock.yaml` e `uv.lock` fixam as dependências do aplicativo e do notebook.
+Os arquivos `pnpm-lock.yaml` e `uv.lock` fixam as dependências do aplicativo e do notebook. Reinicie o painel depois de regenerar as bases com o servidor em execução. A aplicação mantém os JSONs em memória por processo. [Execução local](../README.md#rodar-localmente)
 
 ## Preparação dos dados e reprodução da EDA
 
@@ -19,7 +19,7 @@ uv run --locked python scripts/prepare_data.py
 
 Para preparar as bases a partir de outro caminho, passe `--archive caminho/olist.zip`. Para reproduzir o painel e a EDA com o mesmo arquivo, coloque-o no caminho padrão e execute o preparo sem argumentos.
 
-Edite a fonte Python e execute o comando de reprodução. A EDA reconcilia os pedidos elegíveis com as duas bases preparadas a partir do mesmo ZIP. Cada figura vem acompanhada da descrição e da tabela calculadas a partir dos mesmos dados. [Fonte Python](../notebooks/eda_entregas.py) · [Comando de reprodução](../README.md#reproduzir-a-eda) · [Notebook executado](../notebooks/eda_entregas.ipynb)
+Edite a fonte Python e execute o comando de reprodução. A EDA recalcula e reconcilia em memória as duas bases a partir do mesmo ZIP. O comando `pnpm test:olist` confere os JSONs gravados no disco. [Fonte Python](../notebooks/eda_entregas.py) · [Comando de reprodução](../README.md#reproduzir-a-eda) · [Notebook executado](../notebooks/eda_entregas.ipynb)
 
 ## APIs do painel
 
@@ -35,7 +35,7 @@ Nas rotas de pedidos, `status` aceita `all`, `early`, `onDate`, `byDate` ou `lat
 
 ## Configuração e testes do chat
 
-O padrão é `gpt-5.4-mini-2026-03-17`. Configure `OPENAI_API_KEY` no ambiente ou em `.env.local` e reinicie o servidor. Para desenvolver com Gemini, defina `COPILOTO_CHAT_MODEL=gemini-3.5-flash-lite` e `GEMINI_API_KEY`. Os perfis definem o provedor, o modelo, o nome exibido, os limites e o preço por token. [Configuração do chat](../lib/chat-settings.ts)
+Em `pnpm dev`, configure `OPENAI_API_KEY` no ambiente ou em `.env.local` e reinicie o servidor. O modelo padrão é `gpt-5.4-mini-2026-03-17`. Para desenvolver com Gemini, defina `COPILOTO_CHAT_MODEL=gemini-3.5-flash-lite` e `GEMINI_API_KEY`. Os perfis definem o provedor, o modelo, o nome exibido, os limites e o preço por token. [Configuração do chat](../lib/chat-settings.ts)
 
 Em ambiente local sem medição de orçamento, `OPENAI_MODEL` permite testar outro modelo quando `COPILOTO_CHAT_MODEL` estiver ausente. O modelo deve aceitar chamadas de função na Responses API com `reasoning.effort` igual a `low`.
 
@@ -88,7 +88,7 @@ pnpm dlx vercel deploy --prod --skip-domain
 pnpm dlx vercel promote <id-do-deploy>
 ```
 
-Promova o deploy depois de conferi-lo. As credenciais ficam nas variáveis sensíveis da Vercel. O chat de produção requer `COPILOTO_PUBLIC_CHAT=enabled`, chave do provedor e Blob privada com acesso configurado. O contador indisponível bloqueia novas chamadas ao provedor.
+Promova o deploy depois de conferi-lo. As credenciais ficam nas variáveis sensíveis da Vercel. O chat em modo de produção, inclusive em `pnpm start` local, requer `COPILOTO_PUBLIC_CHAT=enabled`, chave do provedor e Blob privada com acesso configurado. O contador indisponível bloqueia novas chamadas ao provedor.
 
 - O teto do servidor é de **US$ 5 por mês civil em UTC**. Cada chamada reserva o custo máximo antes de consultar o modelo. Quando a API retorna o uso, o servidor ajusta a reserva ao custo contabilizado. Uma resposta incerta conserva a reserva. Uma troca de provedor preserva o saldo do mês. [Escrita condicional no Vercel Blob](https://vercel.com/docs/vercel-blob#conditional-writes)
 - A regra de firewall de produção limita `POST /api/chat` a cinco requisições por IP em uma janela fixa de 60 segundos, com resposta `429` acima do limite. [Rate limiting na Vercel](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)

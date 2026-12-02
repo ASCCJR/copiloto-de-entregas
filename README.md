@@ -78,4 +78,6 @@ Depois de instalar as dependências e preparar os dados com os dois comandos `uv
 uv run --locked python -m jupytext --from py:percent --to notebook --set-kernel python3 --execute notebooks/eda_entregas.py
 ```
 
-A fonte é `notebooks/eda_entregas.py`. O comando recria e executa o `.ipynb` a partir dela. O painel e o notebook funcionam com os dados da Olist. A chave de API é necessária para as consultas ao chat e ao RAG. [Configuração, testes e publicação](docs/guia-tecnico.md)
+A fonte é `notebooks/eda_entregas.py`. O comando recria e executa o `.ipynb` a partir dela. Para editar ou revisar notebooks com o Codex, abra o clone e selecione `$jupytext-notebooks` do repositório. [Skill Jupytext do projeto](.agents/skills/jupytext-notebooks/SKILL.md)
+
+A chave de API é necessária para as consultas ao chat e ao RAG. [Configuração, testes e publicação](docs/guia-tecnico.md)

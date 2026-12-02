@@ -1,8 +1,6 @@
 # Copiloto de Entregas
 
 - Siga o [README](README.md) para preparar os dados, executar o painel e reproduzir a EDA em um clone.
-- Edite `notebooks/eda_entregas.py` no formato Jupytext `py:percent`. Regenere `notebooks/eda_entregas.ipynb` com o comando do README e confira as saídas do kernel antes de versionar os dois arquivos.
-- Derive cada gráfico, a descrição textual e a tabela da mesma seleção ou agregação. Exiba os três na mesma célula e inclua na descrição o recorte, as unidades e o denominador quando forem relevantes.
 
 ## Dados da Olist
 

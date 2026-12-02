@@ -2,6 +2,8 @@
 
 ## 2 de dezembro de 2026
 
+- Skill Jupytext versionada para edição e validação de notebooks. [Skill do projeto](.agents/skills/jupytext-notebooks/SKILL.md)
+- O diagnóstico de rota informa quando as duas janelas estão sem entregas elegíveis.
 - Instruções completas para reproduzir o painel e a EDA a partir do clone. O preparo reutiliza ou guarda o ZIP da Olist e a EDA reconcilia as duas bases.
 - Verificação do preparo, do build e das APIs com dados sintéticos no GitHub Actions, além de um teste separado com a Olist.
 - A raiz abre o Copiloto. As APIs tratam a ausência das bases, o painel sinaliza janelas com cobertura parcial e o chat permite tentar novamente após falhas temporárias.

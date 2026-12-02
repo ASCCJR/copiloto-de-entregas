@@ -224,7 +224,8 @@ export function RouteDiagnosis({ scope, summary, pending, error, onRetry, onRese
   onRetry: () => void; onReset?: () => void; onOpenOrders: OpenOrders;
 }) {
   const [measure, setMeasure] = useState<"mean" | "median">("mean");
-  const diagnosis = summary?.diagnosis;
+  const diagnosis = summary && (summary.current.delivered > 0 || summary.previous.delivered > 0)
+    ? summary.diagnosis : null;
   const selected = Boolean(scope.origin && scope.destination);
   const stages = (diagnosis ? [
     { label: "Compra até a coleta", current: diagnosis.currentStages.purchaseToCollection[measure], previous: diagnosis.previousStages.purchaseToCollection[measure] },
