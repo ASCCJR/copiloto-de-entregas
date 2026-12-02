@@ -145,11 +145,17 @@ def main():
     args = parser.parse_args()
     if args.output and args.output.exists():
         parser.error("Use um caminho novo para gravar a execução.")
-    snapshot = (ROOT / "data" / "deliveries.json").read_bytes()
+    snapshot_path = ROOT / "data" / "deliveries.json"
+    if not snapshot_path.is_file():
+        parser.error("Gere data/deliveries.json com scripts/prepare_data.py.")
+    snapshot = snapshot_path.read_bytes()
     rows = json.loads(snapshot)["deliveries"]
     started = datetime.now(timezone.utc).isoformat()
     print("Indexando as seções do glossário...", flush=True)
-    evaluations = evaluate(Copiloto(OpenAI()), args.url, rows)
+    try:
+        evaluations = evaluate(Copiloto(OpenAI()), args.url, rows)
+    except ServiceError as error:
+        parser.exit(1, f"{error}\n")
     passed = sum(not case["erros"] for case in evaluations)
     print(f"{passed}/{len(CASES)} casos aprovados.")
     if args.output:

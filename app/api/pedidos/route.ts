@@ -1,3 +1,4 @@
+import { dataResponse } from "../../../lib/data-snapshots";
 import { getOrders, isDelayThreshold, isOrderSort, isOrderStatus, readFilters } from "../../../lib/deliveries";
 
 export function GET(request: Request) {
@@ -17,5 +18,5 @@ export function GET(request: Request) {
   if (!isOrderSort(sort) || !isDelayThreshold(minDelay)) {
     return Response.json({ error: "Ordenação ou atraso mínimo inválido." }, { status: 400 });
   }
-  return Response.json(getOrders(filters, status, page, sort, minDelay));
+  return dataResponse(() => getOrders(filters, status, page, sort, minDelay));
 }

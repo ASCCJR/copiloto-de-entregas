@@ -20,23 +20,28 @@ type Turn = {
 };
 
 export function ChatPanel({
-  open, scope, view, minVolume, onClose, onShowOrders,
+  open, initialAvailability, scope, view, minVolume, onClose, onShowOrders,
 }: {
   open: boolean;
+  initialAvailability: boolean;
   scope: string;
   view: ManagementOrderView;
   minVolume: number;
   onClose: () => void;
   onShowOrders: (view: ManagementOrderView) => void;
 }) {
-  const [available, setAvailable] = useState(true);
+  const [available, setAvailable] = useState(initialAvailability);
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const messages = useRef<HTMLDivElement>(null);
+  const questionInput = useRef<HTMLInputElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    const target = questionInput.current?.disabled ? closeButton.current : questionInput.current;
+    target?.focus({ preventScroll: true });
     const controller = new AbortController();
     fetch("/api/chat", { signal: controller.signal })
       .then(async (response) => {
@@ -76,11 +81,11 @@ export function ChatPanel({
           ? "Limite de perguntas atingido. Aguarde um minuto para tentar novamente."
           : "Não foi possível enviar a pergunta.";
         result = { error: typeof body?.error === "string" ? body.error : fallback };
-        if (response.status === 503) setAvailable(false);
       }
     } catch {
       result = { error: "A conexão foi interrompida. Envie a pergunta novamente." };
     }
+    if (result.error) setDraft((current) => current || question);
     setTurns((previous) => previous.map((turn, index) => index === previous.length - 1 ? { ...turn, ...result } : turn));
     setBusy(false);
   }
@@ -101,7 +106,7 @@ export function ChatPanel({
       <header className="chat-header">
         <span className="chat-mark"><MessageCircle size={19} aria-hidden="true" /></span>
         <div><h2 id="chat-title">Copiloto</h2><p>{scope}</p></div>
-        <button type="button" className="icon-button" aria-label="Fechar chat" onClick={onClose}><X size={19} /></button>
+        <button ref={closeButton} type="button" className="icon-button" aria-label="Fechar chat" onClick={onClose}><X size={19} /></button>
       </header>
 
       <div className="chat-messages" ref={messages} role="log" aria-label="Conversa com o Copiloto">
@@ -154,7 +159,7 @@ export function ChatPanel({
 
       <form className="chat-form" onSubmit={submit}>
         <label className="sr-only" htmlFor="chat-question">Pergunta sobre as entregas</label>
-        <input id="chat-question" value={draft} onChange={(event) => setDraft(event.target.value)}
+        <input ref={questionInput} id="chat-question" value={draft} onChange={(event) => setDraft(event.target.value)}
           placeholder="Pergunte sobre as entregas" maxLength={500} disabled={!available} />
         <button type="submit" aria-label="Enviar pergunta" disabled={busy || !available || !draft.trim()}><Send size={17} /></button>
       </form>

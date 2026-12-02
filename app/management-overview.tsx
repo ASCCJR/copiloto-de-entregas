@@ -52,7 +52,7 @@ function PeriodMetric({ label, scope, metrics, onOpenOrders }: {
 export function PeriodComparison({ scope, summary, onOpenOrders }: {
   scope: ManagementScope; summary: ManagementSummary; onOpenOrders: OpenOrders;
 }) {
-  const { current, previous, previousPeriod, delta, lateReviews } = summary;
+  const { current, previous, previousPeriod, withinPurchaseHistory, delta, lateReviews } = summary;
   const previousScope = { ...scope, ...previousPeriod };
   const visiblyChanged = delta !== null && decimals.format(Math.abs(delta)) !== "0";
   const trend = visiblyChanged ? delta > 0 ? "up" : "down" : "flat";
@@ -77,6 +77,9 @@ export function PeriodComparison({ scope, summary, onOpenOrders }: {
           <p>Variação em pontos percentuais</p>
         </div>
       </div>
+      {(!withinPurchaseHistory.current || !withinPurchaseHistory.previous) && (
+        <p className="diagnosis-note">A comparação inclui datas fora do histórico de compras da base.</p>
+      )}
       <div className="period-details">
         <button type="button" className="text-control" onClick={() => onOpenOrders(scope, "byDate")}>
           {integers.format(current.early + current.onDate)} no prazo <ArrowUpRight size={14} aria-hidden="true" />

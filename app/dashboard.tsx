@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -121,6 +121,7 @@ export function Dashboard({ dataInfo, chatModel, initialScope, initialSummary, i
   const [orderView, setOrderView] = useState(initialOrderView);
   const [page, setPage] = useState(1);
   const [chatOpen, setChatOpen] = useState(false);
+  const chatToggle = useRef<HTMLButtonElement>(null);
 
   const overviewPath = summaryPath(scope);
   const overview = useManagementRequest<ManagementSummary>(overviewPath, {
@@ -142,6 +143,11 @@ export function Dashboard({ dataInfo, chatModel, initialScope, initialSummary, i
   function updateOrders(view: ManagementOrderView) {
     setOrderView(view);
     setPage(1);
+  }
+
+  function changeDate(field: "start" | "end", value: string) {
+    setDraft((previous) => ({ ...previous, [field]: value }));
+    setPeriodError(false);
   }
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
@@ -180,6 +186,11 @@ export function Dashboard({ dataInfo, chatModel, initialScope, initialSummary, i
     focusSection("pedidos");
   }
 
+  function closeChat() {
+    setChatOpen(false);
+    chatToggle.current?.focus();
+  }
+
   return (
     <>
       <header className="topbar">
@@ -202,7 +213,7 @@ export function Dashboard({ dataInfo, chatModel, initialScope, initialSummary, i
             <p className="historical-range">Histórico de compras · {periodLabel({ start: dataInfo.firstPurchase, end: dataInfo.lastPurchase })}</p>
           </div>
           <div className="chat-entry">
-            <button type="button" className="chat-toggle" aria-expanded={chatOpen} aria-controls="copiloto-chat" onClick={() => setChatOpen((open) => !open)}>
+            <button ref={chatToggle} type="button" className="chat-toggle" aria-expanded={chatOpen} aria-controls="copiloto-chat" onClick={() => setChatOpen((open) => !open)}>
               <Sparkles size={20} aria-hidden="true" /> Perguntar à IA
             </button>
             {chatModel && <p className="chat-model">Modelo do chat · {chatModel}</p>}
@@ -213,12 +224,12 @@ export function Dashboard({ dataInfo, chatModel, initialScope, initialSummary, i
           <label>
             <span>Compra inicial</span>
             <input type="date" required min={dataInfo.firstPurchase} max={dataInfo.lastPurchase} value={draft.start}
-              onChange={(event) => setDraft({ ...draft, start: event.target.value })} />
+              onChange={(event) => changeDate("start", event.target.value)} />
           </label>
           <label>
             <span>Compra final</span>
             <input type="date" required min={dataInfo.firstPurchase} max={dataInfo.lastPurchase} value={draft.end}
-              onChange={(event) => setDraft({ ...draft, end: event.target.value })} />
+              onChange={(event) => changeDate("end", event.target.value)} />
           </label>
           <StatePicker label="UF de origem" options={dataInfo.originOptions} value={draft.origin}
             onChange={(origin) => setDraft({ ...draft, origin })} />
@@ -339,8 +350,8 @@ export function Dashboard({ dataInfo, chatModel, initialScope, initialSummary, i
           <div><a href={dataInfo.source}>Fonte dos dados</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.pt-br">CC BY-NC-SA 4.0</a> · <a href={portfolioUrl}>Voltar ao portfólio</a></div>
         </details>
       </main>
-      <ChatPanel open={chatOpen} scope={orderScope} view={orderView} minVolume={minimum}
-        onClose={() => setChatOpen(false)} onShowOrders={showEvidence} />
+      <ChatPanel open={chatOpen} initialAvailability={chatModel !== null} scope={orderScope} view={orderView} minVolume={minimum}
+        onClose={closeChat} onShowOrders={showEvidence} />
     </>
   );
 }

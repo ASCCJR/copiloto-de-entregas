@@ -1,3 +1,4 @@
+import { dataResponse } from "../../../lib/data-snapshots";
 import { isDelayThreshold, isOrderSort, isOrderStatus } from "../../../lib/deliveries";
 import { getManagementOrders, readManagementScope } from "../../../lib/management";
 
@@ -12,5 +13,5 @@ export function GET(request: Request) {
     || !isOrderSort(sort) || !isDelayThreshold(minDelay)) {
     return Response.json({ error: "Confira o período, os filtros e a página dos pedidos." }, { status: 400 });
   }
-  return Response.json(getManagementOrders({ ...scope, status, sort, minDelay }, page));
+  return dataResponse(() => getManagementOrders({ ...scope, status, sort, minDelay }, page));
 }

@@ -2,15 +2,7 @@
 
 ## Execução local
 
-Use Node.js 24, pnpm e Python. A partir da raiz do repositório, gere as bases e inicie o painel.
-
-```sh
-python scripts/prepare_data.py
-pnpm install --frozen-lockfile
-pnpm dev
-```
-
-Abra `http://localhost:3000/copiloto`. Sem argumentos, o script baixa o ZIP da Olist. Para usar uma cópia local, execute `python scripts/prepare_data.py --archive data/raw/olist.zip`. Também é possível executar os comandos Python com `uv run python`.
+Use a sequência para Node.js 24, pnpm 11 e Python 3.12 no [README](../README.md#rodar-localmente). Os arquivos `pnpm-lock.yaml` e `uv.lock` fixam as dependências do aplicativo e do notebook.
 
 ## Preparação dos dados e reprodução da EDA
 
@@ -19,22 +11,21 @@ O [script de preparação](../scripts/prepare_data.py) cruza pedidos e clientes 
 - `data/deliveries.json` alimenta a consulta histórica por UF do comprador e mês da entrega efetiva.
 - `data/management.json` mantém a mesma população e acrescenta data de compra, data de coleta, origem do vendedor e nota da avaliação, quando disponível. O painel compara a janela de compra selecionada com a janela imediatamente anterior, de igual duração e com datas inclusivas. Pedidos com vendedores em mais de uma UF recebem origem `MULTI`. Sem UF de vendedor identificada, a origem é `UNKNOWN`.
 
-Os dois arquivos são gerados localmente e ficam fora do Git. Consulte a fonte e a licença. [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) · [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.pt-br)
-
-Para reproduzir a análise, salve o ZIP original em `data/raw/olist.zip` e rode os comandos na raiz com o uv.
+O ZIP e as bases ficam fora do Git. O preparo reutiliza `data/raw/olist.zip` e tenta baixar a versão 2 quando o arquivo está ausente. O hash do ZIP fica registrado nas duas bases e na EDA. Se o Kaggle pedir acesso ou o download falhar, baixe o ZIP na página da Olist e salve-o nesse caminho, sem extrair. [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) · [Licença dos dados CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.pt-br)
 
 ```sh
-uv sync --locked --python 3.12
-uv run --locked python -m jupytext --from py:percent --to notebook --set-kernel python3 --execute notebooks/eda_entregas.py
+uv run --locked python scripts/prepare_data.py
 ```
 
-Edite a [fonte Python](../notebooks/eda_entregas.py) para atualizar o [notebook executado](../notebooks/eda_entregas.ipynb). A execução registra o SHA-256 do ZIP e reconcilia, pedido a pedido, os resultados com o script de preparação.
+Para preparar as bases a partir de outro caminho, passe `--archive caminho/olist.zip`. Para reproduzir o painel e a EDA com o mesmo arquivo, coloque-o no caminho padrão e execute o preparo sem argumentos.
+
+Edite a fonte Python e execute o comando de reprodução. A EDA reconcilia os pedidos elegíveis com as duas bases preparadas a partir do mesmo ZIP. Cada figura vem acompanhada da descrição e da tabela calculadas a partir dos mesmos dados. [Fonte Python](../notebooks/eda_entregas.py) · [Comando de reprodução](../README.md#reproduzir-a-eda) · [Notebook executado](../notebooks/eda_entregas.ipynb)
 
 ## APIs do painel
 
 | Rota | Recorte e resposta |
 | --- | --- |
-| `GET /api/gestao?start=2018-01-04&end=2018-01-31&minVolume=30` | Comparação entre janelas de compra, série semanal, ranking de rotas e diagnóstico quando o recorte identifica uma rota. `origin` e `destination` filtram as UFs de vendedor e comprador. `minVolume` é o mínimo de entregas por rota em cada janela. |
+| `GET /api/gestao?start=2018-01-04&end=2018-01-31&minVolume=30` | Comparação entre janelas de compra, série semanal, ranking e diagnóstico por rota. `origin` e `destination` filtram as UFs de vendedor e comprador. `minVolume` é o mínimo de entregas por rota em cada janela. `withinPurchaseHistory` indica se cada janela está toda dentro da cobertura de compras. |
 | `GET /api/pedidos-gestao?start=2018-01-04&end=2018-01-31&status=late&page=1` | Pedidos e paginação na visão de gestão, com os mesmos filtros de rota. |
 | `GET /api/indicadores?state=MA&month=2018-08` | Indicadores, gravidade dos atrasos e série por mês da entrega efetiva. `timeline=true` inclui a série histórica da UF. |
 | `GET /api/pedidos?state=MA&month=2018-08&status=early&page=1` | Pedidos e paginação na visão histórica. `state` e `month` vazios abrangem todos os valores da dimensão. |
@@ -44,20 +35,23 @@ Nas rotas de pedidos, `status` aceita `all`, `early`, `onDate`, `byDate` ou `lat
 
 ## Configuração e testes do chat
 
-O [arquivo de configuração](../lib/chat-settings.ts) define o provedor, o identificador e o nome exibido do modelo, os limites e o preço por token. O padrão é `gpt-5.4-mini-2026-03-17`. Configure `OPENAI_API_KEY` no ambiente ou em `.env.local` e reinicie o servidor. Para desenvolver com Gemini, defina `COPILOTO_CHAT_MODEL=gemini-3.5-flash-lite` e `GEMINI_API_KEY`. Em ambiente local sem medição de orçamento, `OPENAI_MODEL` permite testar outro modelo OpenAI quando `COPILOTO_CHAT_MODEL` estiver ausente.
+O padrão é `gpt-5.4-mini-2026-03-17`. Configure `OPENAI_API_KEY` no ambiente ou em `.env.local` e reinicie o servidor. Para desenvolver com Gemini, defina `COPILOTO_CHAT_MODEL=gemini-3.5-flash-lite` e `GEMINI_API_KEY`. Os perfis definem o provedor, o modelo, o nome exibido, os limites e o preço por token. [Configuração do chat](../lib/chat-settings.ts)
+
+Em ambiente local sem medição de orçamento, `OPENAI_MODEL` permite testar outro modelo quando `COPILOTO_CHAT_MODEL` estiver ausente. O modelo deve aceitar chamadas de função na Responses API com `reasoning.effort` igual a `low`.
 
 ```sh
 pnpm check
-node --experimental-strip-types --test tests/*.test.mjs
+pnpm test
+pnpm test:olist
 ```
 
-Os testes cobrem as métricas de gestão, a seleção do provedor e o contador de gastos. Gere os dois arquivos de dados para incluir a verificação do caso da demo com a Olist.
+O GitHub Actions usa uma base sintética pequena para testar o preparo, compilar o app e consultar o painel e as APIs. Os testes unitários usam entradas controladas, inclusive respostas simuladas dos provedores. Após preparar os dados oficiais, `pnpm test:olist` verifica o cenário da demo e reconcilia as bases com as 96.470 entregas elegíveis.
 
-O [roteiro de avaliação do chat histórico](../scripts/evaluate_chat.py) calcula o gabarito a partir das datas em `data/deliveries.json`, independentemente das respostas da API. Verifica texto, recorte, total e amostra de pedidos, além de cobertura e ambiguidade. A execução sem `--url` apenas imprime o gabarito. Com `--url` e o chat configurado, envia oito perguntas e aguarda 62 segundos entre dois grupos de quatro.
+O avaliador do chat histórico calcula o gabarito a partir das datas em `data/deliveries.json`, independentemente das respostas da API. Verifica texto, recorte, total, amostra de pedidos, cobertura e ambiguidade. A execução sem `--url` imprime o gabarito. Com `--url` e o chat configurado, envia oito perguntas. Para uma URL remota, aguarda 62 segundos entre os dois grupos. O parâmetro aceita a URL base e a URL terminada em `/copiloto`. [Avaliador do chat histórico](../scripts/evaluate_chat.py)
 
 ```sh
-python scripts/evaluate_chat.py
-python scripts/evaluate_chat.py --url http://127.0.0.1:3000
+uv run --locked python scripts/evaluate_chat.py
+uv run --locked python scripts/evaluate_chat.py --url http://127.0.0.1:3000
 ```
 
 ### Avaliação do chat de gestão
@@ -65,8 +59,8 @@ python scripts/evaluate_chat.py --url http://127.0.0.1:3000
 O [roteiro de avaliação](../scripts/evaluate_management_chat.py) calcula o gabarito a partir das datas em `data/management.json`. Usa o recorte inicial da demo para testar a variação da taxa geral, a rota com maior alta entre as que tiveram pelo menos 30 entregas em cada período e a mediana das etapas de SP → CE.
 
 ```sh
-python scripts/evaluate_management_chat.py
-python scripts/evaluate_management_chat.py --url http://127.0.0.1:3000
+uv run --locked python scripts/evaluate_management_chat.py
+uv run --locked python scripts/evaluate_management_chat.py --url http://127.0.0.1:3000
 ```
 
 Sem `--url`, o script imprime o gabarito. Com a URL, faz três chamadas ao chat e confere os números, os filtros e a amostra. Em seguida, consulta a API da tabela com o recorte devolvido pelo chat e compara o total e os três primeiros pedidos com o gabarito. [Registro da rodada na demo pública](avaliacao-chat-gestao.json)
@@ -75,21 +69,21 @@ Sem `--url`, o script imprime o gabarito. Com a URL, faz três chamadas ao chat 
 
 O [script da extensão](../scripts/copiloto_rag.py) usa embeddings da OpenAI para recuperar definições do [glossário](glossario-entregas.md) e consulta `/api/indicadores` para obter números históricos. O modelo recebe os resultados das ferramentas antes de formular a resposta. A saída inclui as seções citadas, o recorte do indicador e a sequência de consultas.
 
-Com o painel local em execução, use Python 3.10 ou superior e configure `OPENAI_API_KEY` para os scripts. Estes comandos fazem chamadas à API da OpenAI.
+Com o painel local em execução e o ambiente Python preparado, configure `OPENAI_API_KEY`. Estes comandos fazem chamadas à API da OpenAI.
 
 ```sh
-python scripts/copiloto_rag.py "O que conta como atraso e quantas entregas atrasaram em Goiás em junho de 2018?"
-python scripts/evaluate_copiloto_rag.py --output avaliacao-local.json
+uv run --locked python scripts/copiloto_rag.py "O que conta como atraso e quantas entregas atrasaram em Goiás em junho de 2018?"
+uv run --locked python scripts/evaluate_copiloto_rag.py --output avaliacao-local.json
 ```
 
-Use `--url` para trocar a URL base da API. No primeiro comando, `--uf` e `--mes` definem o recorte inicial. Ao salvar nova avaliação, indique um caminho que ainda não existe. O [registro da avaliação](avaliacao-copiloto-rag.json) documenta seis casos aprovados em 16/11/2026, incluindo consulta ao glossário e à API, pedidos de esclarecimento, limites da base e indisponibilidade.
+Use `--url` para apontar para a URL base da API ou para a página terminada em `/copiloto`. No primeiro comando, `--uf` e `--mes` definem o recorte inicial. Ao salvar nova avaliação, indique um caminho que ainda não existe. O registro de 16/11/2026 documenta seis casos aprovados, incluindo consulta ao glossário e à API, esclarecimentos, cobertura e indisponibilidade. [Registro da avaliação](avaliacao-copiloto-rag.json)
 
 ## Publicação e orçamento
 
-Gere as bases antes do deploy. O [arquivo de exclusões do deploy](../.vercelignore) inclui os dois JSONs derivados e exclui o ZIP original. No primeiro uso, autentique-se na CLI e vincule a pasta ao projeto existente.
+Gere as bases antes do deploy. O envio pela CLI inclui os dois JSONs derivados e exclui o ZIP original. Se optar por uma integração Git, gere as bases antes de executar o build, pois os JSONs ficam fora do Git. No primeiro uso da CLI, autentique-se e vincule o clone a um projeto da sua conta. [Arquivos enviados no deploy](../.vercelignore)
 
 ```sh
-pnpm dlx vercel link --project portfolio-antonio-sergio
+pnpm dlx vercel link
 pnpm dlx vercel deploy --prod --skip-domain
 pnpm dlx vercel promote <id-do-deploy>
 ```

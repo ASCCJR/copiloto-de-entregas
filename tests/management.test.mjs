@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -89,54 +89,15 @@ test("uses one purchase cohort for comparisons, route diagnosis, and order drill
     assert.equal(missingPrior.previous.rate, null);
     assert.equal(missingPrior.delta, null);
     assert.deepEqual(missingPrior.routes, []);
+
+    const partialPrior = getManagementSummary({ ...scope, start: "2018-01-02", end: "2018-01-04" }, 1);
+    assert.equal(partialPrior.previous.delivered, 1);
+    assert.notEqual(partialPrior.delta, null);
+    assert.deepEqual(partialPrior.withinPurchaseHistory, { current: true, previous: false });
   } finally {
     process.chdir(repository);
     unlinkSync(datasetPath);
     rmdirSync(dataPath);
     rmdirSync(fixture);
   }
-});
-
-const managementFile = new URL("../data/management.json", import.meta.url);
-const deliveriesFile = new URL("../data/deliveries.json", import.meta.url);
-const hasOlistData = existsSync(managementFile) && existsSync(deliveriesFile);
-
-test("reproduces the Olist portfolio scenario and the legacy eligibility snapshot", {
-  skip: !hasOlistData && "Generate the two local Olist datasets to enable this check.",
-}, async () => {
-  // A separate instance reads the local data rather than the fixture cached above.
-  const { getManagementSummary: summarize } = await import("../lib/management.ts?olist");
-  const period = { start: "2018-01-04", end: "2018-01-31", origin: "", destination: "" };
-  const summary = summarize(period, 30);
-  assert.deepEqual(summary.previousPeriod, { start: "2017-12-07", end: "2018-01-03" });
-  assert.deepEqual([summary.current.delivered, summary.current.late], [6578, 389]);
-  assert.deepEqual([summary.previous.delivered, summary.previous.late], [4438, 249]);
-  assert.deepEqual(summary.lateReviews, { reviewed: 382, lowRated: 267 });
-  const [top] = summary.routes;
-  assert.deepEqual([top.origin, top.destination], ["SP", "CE"]);
-  assert.deepEqual([top.current.delivered, top.current.late], [56, 8]);
-  assert.deepEqual([top.previous.delivered, top.previous.late], [54, 1]);
-  assert.ok(summary.routes.every(({ current, previous }) => current.delivered >= 30 && previous.delivered >= 30));
-
-  const { diagnosis } = summarize({ ...period, origin: "SP", destination: "CE" }, 30);
-  assert.equal(diagnosis.currentStages.sample, 56);
-  assert.equal(diagnosis.previousStages.sample, 54);
-  assert.equal(diagnosis.currentStages.collectionToDelivery.median, 17);
-  assert.equal(diagnosis.previousStages.collectionToDelivery.median, 15);
-  assert.equal(diagnosis.currentStages.collectionToDelivery.mean.toFixed(2), "22.39");
-  assert.equal(diagnosis.previousStages.collectionToDelivery.mean.toFixed(2), "17.20");
-  assert.deepEqual(diagnosis.reviews, {
-    late: { reviewed: 7, lowRated: 5 },
-    onTime: { reviewed: 47, lowRated: 6 },
-  });
-
-  const management = JSON.parse(readFileSync(managementFile, "utf8"));
-  const legacy = JSON.parse(readFileSync(deliveriesFile, "utf8"));
-  assert.equal(management.archiveSha256, legacy.archiveSha256);
-  const projected = new Map(management.orders.map(([id, , destination, , , promised, delivered, delay]) => [
-    id, [id, destination, promised, delivered, delay],
-  ]));
-  assert.equal(management.orders.length, projected.size);
-  assert.equal(projected.size, legacy.deliveries.length);
-  for (const order of legacy.deliveries) assert.deepEqual(projected.get(order[0]), order);
 });

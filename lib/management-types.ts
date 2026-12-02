@@ -68,6 +68,7 @@ export type ManagementSummary = {
   current: ManagementMetrics;
   previous: ManagementMetrics;
   previousPeriod: ManagementPeriod;
+  withinPurchaseHistory: { current: boolean; previous: boolean };
   delta: number | null;
   lateReviews: ManagementReviewCounts;
   routes: ManagementRoute[];

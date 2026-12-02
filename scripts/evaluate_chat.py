@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import time
 from urllib.error import URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 
@@ -27,7 +28,8 @@ class Case:
 
     def check(self, response):
         issues = []
-        if self.text not in response.get("answer", ""):
+        answer = response.get("answer")
+        if not isinstance(answer, str) or self.text not in answer:
             issues.append("resposta divergente")
         evidence = response.get("evidence")
         if self.rows is None:
@@ -123,41 +125,47 @@ def make_cases(rows):
 
 
 def run_case(base, case):
-    request = Request(f"{base.rstrip('/')}/api/chat", method="POST",
-                      headers={"Content-Type": "application/json"},
-                      data=json.dumps({"question": case.question, "view": case.panel, "history": []}).encode())
     try:
+        request = Request(f"{base}/api/chat", method="POST",
+                          headers={"Content-Type": "application/json"},
+                          data=json.dumps({"question": case.question, "view": case.panel, "history": []}).encode())
         with urlopen(request, timeout=40) as response:
             payload = json.load(response)
     except (URLError, TimeoutError, ValueError) as error:
         return {"falhas": [str(error)]}
+    if not isinstance(payload, dict):
+        return {"falhas": ["A API devolveu uma resposta fora do formato esperado."]}
     return {"resposta": payload.get("answer"), "falhas": case.check(payload)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--url", help="URL base do Copiloto. Sem URL, apenas calcula o gabarito.")
+    parser.add_argument("--url", help="URL do Copiloto. Sem URL, apenas calcula o gabarito.")
     args = parser.parse_args()
+    if not DATA.is_file():
+        parser.error("Gere data/deliveries.json com scripts/prepare_data.py.")
     data = json.loads(DATA.read_text(encoding="utf-8"))
     rows = [[key, state, promised, delivered,
              (date.fromisoformat(delivered) - date.fromisoformat(promised)).days]
             for key, state, promised, delivered, _ in data["deliveries"]]
     cases = make_cases(rows)
     print(json.dumps({"entregas_base": len(rows), "sha256_arquivo_olist": data["archiveSha256"]}), flush=True)
+    base_url = args.url.rstrip("/").removesuffix("/copiloto") if args.url else None
+    remote = base_url is not None and urlsplit(base_url).hostname not in {"localhost", "127.0.0.1", "::1"}
     failures = 0
     for index, case in enumerate(cases):
         result = {"caso": case.name, "pergunta": case.question, "painel": case.panel,
                   "gabarito": case.text, "recorte_esperado": case.expected_view,
                   "pedidos_esperados": None if case.rows is None else len(case.rows)}
-        if args.url:
-            if index == 4:
+        if base_url is not None:
+            if index == 4 and remote:
                 print("Aguardando a janela de 60 s do limite público.", flush=True)
                 time.sleep(62)
-            outcome = run_case(args.url, case)
+            outcome = run_case(base_url, case)
             result.update(outcome)
             failures += bool(outcome["falhas"])
         print(json.dumps(result, ensure_ascii=False), flush=True)
-    if args.url:
+    if base_url is not None:
         print(f"{len(cases) - failures}/{len(cases)} casos aprovados.", flush=True)
     return int(failures > 0)
 

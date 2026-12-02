@@ -1,4 +1,4 @@
-"""Prepare the dashboard dataset from the public Olist archive."""
+"""Prepare as bases do Copiloto a partir do ZIP público da Olist."""
 import argparse
 import csv
 import hashlib
@@ -7,12 +7,19 @@ import json
 import tempfile
 import urllib.request
 import zipfile
+from contextlib import contextmanager
 from datetime import date
+from http.client import HTTPException
 from pathlib import Path
 
-DOWNLOAD = "https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce"
 SOURCE = "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce"
-DESTINATION = Path(__file__).resolve().parents[1] / "data" / "deliveries.json"
+DATA = Path(__file__).resolve().parents[1] / "data"
+DEFAULT_ARCHIVE = DATA / "raw" / "olist.zip"
+# Pin the same Kaggle dataset revision used in the portfolio example.
+DOWNLOAD = (
+    "https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce"
+    "?datasetVersionNumber=2"
+)
 
 
 def read_csv(archive, name):
@@ -57,19 +64,25 @@ def prepare(payload):
     }
 
 
-def write_snapshot(snapshot, destination):
+@contextmanager
+def atomic_output(destination, mode, encoding=None):
     destination.parent.mkdir(parents=True, exist_ok=True)
     # Write beside the destination so readers only see complete snapshots.
     output = tempfile.NamedTemporaryFile(
-        dir=destination.parent, suffix=".tmp", delete=False, mode="w", encoding="utf-8",
+        dir=destination.parent, suffix=".tmp", delete=False, mode=mode, encoding=encoding,
     )
     temporary = Path(output.name)
     try:
         with output:
-            json.dump(snapshot, output, separators=(",", ":"))
+            yield output
         temporary.replace(destination)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def write_snapshot(snapshot, destination):
+    with atomic_output(destination, "w", encoding="utf-8") as output:
+        json.dump(snapshot, output, separators=(",", ":"))
 
 
 def main():
@@ -79,17 +92,40 @@ def main():
         from prepare_management_data import prepare_management
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive", type=Path, help="Caminho de um ZIP original já baixado")
+    parser.add_argument(
+        "--archive", type=Path,
+        help="Caminho para um ZIP local, sem alterar data/raw/olist.zip",
+    )
     args = parser.parse_args()
-    if args.archive:
-        payload = args.archive.read_bytes()
-    else:
-        with urllib.request.urlopen(DOWNLOAD, timeout=60) as response:
-            payload = response.read()
-    snapshot = prepare(payload)
-    management = prepare_management(payload, snapshot["deliveries"])
-    write_snapshot(snapshot, DESTINATION)
-    write_snapshot(management, DESTINATION.with_name("management.json"))
+    archive = args.archive or DEFAULT_ARCHIVE
+    download = args.archive is None and not archive.exists() and not archive.is_symlink()
+    try:
+        if download:
+            print("Baixando a versão 2 da Olist no Kaggle...", flush=True)
+            with urllib.request.urlopen(DOWNLOAD, timeout=60) as response:
+                payload = response.read()
+        else:
+            payload = archive.read_bytes()
+        snapshot = prepare(payload)
+        management = prepare_management(payload, snapshot["deliveries"])
+    except (OSError, HTTPException, zipfile.BadZipFile, KeyError, ValueError) as error:
+        if download:
+            parser.exit(1, f"Falha ao obter a base da Olist ({error}).\n"
+                        f"Baixe o ZIP em {SOURCE} e salve em data/raw/olist.zip.\n")
+        parser.exit(1, f"Falha ao preparar a base do ZIP {archive} ({error}).\n"
+                    "Confira se é o ZIP original da Olist ou use --archive com outra cópia.\n")
+
+    try:
+        if download:
+            # Keep a validated copy so the notebook and dashboard can use the same input.
+            with atomic_output(archive, "wb") as output:
+                output.write(payload)
+            print("ZIP salvo em data/raw/olist.zip.")
+        write_snapshot(snapshot, DATA / "deliveries.json")
+        write_snapshot(management, DATA / "management.json")
+    except OSError as error:
+        parser.exit(1, f"Falha ao gravar os dados preparados ({error}).\n")
+
     print(f"Pedidos na fonte: {snapshot['sourceOrders']:,}")
     print(f"Entregas elegíveis: {len(snapshot['deliveries']):,}")
     print(f"Período da entrega: {snapshot['firstDelivery']} a {snapshot['lastDelivery']}")

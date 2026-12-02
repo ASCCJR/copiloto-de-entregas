@@ -19,13 +19,37 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version-file: package.json
       - uses: pnpm/action-setup@v6
+      - uses: actions/setup-python@v6
         with:
-          version: '11.25.0'
+          python-version: '3.12'
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: Verificar tipos
         run: pnpm check
       - name: Executar testes
-        run: node --experimental-strip-types --test tests/*.test.mjs
+        run: pnpm test
+      - name: Preparar bases sintéticas
+        run: |
+          python tests/fixtures/create_olist.py "$RUNNER_TEMP/olist-fixture.zip"
+          python scripts/prepare_data.py --archive "$RUNNER_TEMP/olist-fixture.zip"
+      - name: Compilar o painel
+        run: pnpm build
+      - name: Conferir painel e APIs
+        run: |
+          pnpm start --hostname 127.0.0.1 --port 3010 > "$RUNNER_TEMP/copiloto.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          base=http://127.0.0.1:3010
+          if ! curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 \
+            "$base/copiloto" -o "$RUNNER_TEMP/copiloto.html"; then
+            cat "$RUNNER_TEMP/copiloto.log"
+            exit 1
+          fi
+          grep -q 'Copiloto de Entregas' "$RUNNER_TEMP/copiloto.html"
+          test "$(curl --fail --silent --show-error --output /dev/null --write-out '%{redirect_url}' "$base/")" = "$base/copiloto"
+          curl --fail --silent --show-error "$base/api/gestao?start=2018-01-04&end=2018-01-31" \
+            | python -c 'import json, sys; result = json.load(sys.stdin); assert result["current"]["late"] == result["previous"]["delivered"] == 1'
+          curl --fail --silent --show-error "$base/api/indicadores?state=CE&month=2018-02" \
+            | python -c 'import json, sys; result = json.load(sys.stdin); assert result["late"] == result["delivered"] == 1'

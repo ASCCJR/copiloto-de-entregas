@@ -1,0 +1,4 @@
+# Atualiza dependências indiretas até que as versões usadas pelo Blob tragam as correções.
+overrides:
+  "zod@>=4 <4.6.6": "4.6.6"
+  "cross-spawn@>=7 <7.1.0": "7.1.0"

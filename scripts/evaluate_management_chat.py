@@ -146,10 +146,10 @@ def fetch_json(request):
 
 
 def run_case(base, case):
-    request = Request(f"{base}/api/chat", method="POST", headers={"Content-Type": "application/json"},
-                      data=json.dumps({"question": case.question, "view": PANEL, "minVolume": MIN_VOLUME,
-                                       "history": []}).encode())
     try:
+        request = Request(f"{base}/api/chat", method="POST", headers={"Content-Type": "application/json"},
+                          data=json.dumps({"question": case.question, "view": PANEL, "minVolume": MIN_VOLUME,
+                                           "history": []}).encode())
         response = fetch_json(request)
     except (URLError, TimeoutError, ValueError) as error:
         return {"falhas": [str(error)]}

@@ -208,6 +208,8 @@ function stageSample(orders: ManagementOrder[]): ManagementStageSample {
 export function getManagementSummary(
   scope: ManagementScope, minVolume = DEFAULT_MINIMUM_ROUTE_VOLUME,
 ): ManagementSummary {
+  const { firstPurchase, lastPurchase } = getDataset();
+  const withinPurchaseHistory = ({ start, end }: ManagementPeriod) => start >= firstPurchase && end <= lastPurchase;
   const previousPeriod = getPreviousPeriod(scope);
   const currentOrders = selectedOrders(scope);
   const previousOrders = selectedOrders({ ...scope, ...previousPeriod });
@@ -217,6 +219,7 @@ export function getManagementSummary(
     current,
     previous,
     previousPeriod,
+    withinPurchaseHistory: { current: withinPurchaseHistory(scope), previous: withinPurchaseHistory(previousPeriod) },
     delta: current.rate === null || previous.rate === null ? null : current.rate - previous.rate,
     lateReviews: reviews.late,
     routes: rankRoutes(currentOrders, previousOrders, minVolume),

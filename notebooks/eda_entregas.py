@@ -22,13 +22,23 @@ from IPython.display import Image, display
 from matplotlib.ticker import FuncFormatter, PercentFormatter
 
 current_dir = Path.cwd()
-root = current_dir.parent if current_dir.name == "notebooks" else current_dir
+root = next(
+    (folder for folder in (current_dir, *current_dir.parents)
+     if (folder / "scripts" / "prepare_data.py").is_file()),
+    None,
+)
+if root is None:
+    raise FileNotFoundError("Execute a EDA na raiz do clone seguindo o README.")
 archive_path = root / "data" / "raw" / "olist.zip"
 if not archive_path.is_file():
-    raise FileNotFoundError("Salve o ZIP original da Olist em data/raw/olist.zip.")
+    raise FileNotFoundError(
+        "Na raiz do clone, execute uv run --locked python scripts/prepare_data.py "
+        "ou salve o ZIP original da Olist em data/raw/olist.zip."
+    )
 
 sys.path.insert(0, str(root))
 from scripts.prepare_data import prepare
+from scripts.prepare_management_data import prepare_management
 
 BLUE = "#206387"
 ORANGE = "#AB4529"
@@ -323,27 +333,56 @@ show_figure(
 )
 
 # %% [markdown]
-# ## O que isso muda na leitura do Copiloto
+# ## Como os dados chegam à visão de gestão
 #
-# A taxa deve vir acompanhada do total de entregas. Para uma investigação por
-# volume, a quantidade de atrasos aponta onde começar. O exemplo abaixo aplica
-# os dois critérios aos meses de uma mesma UF.
+# A visão de gestão usa a mesma população elegível e acrescenta data de compra,
+# data de coleta, UF do vendedor e nota quando disponível. Seu filtro agrupa
+# pela data da compra. As séries mensais acima agrupam pela entrega efetiva.
+#
+# O exemplo compara as duas janelas de compra da demo e abre o recorte para
+# SP → CE. A tabela conserva o total de entregas que sustenta cada taxa.
 
 # %%
-rio = delay_metrics(eligible.loc[eligible["uf"].eq("RJ")], "month")
-rio_volume, rio_rate = rio["late"].idxmax(), rio["rate"].idxmax()
-for label, month in [("Maior volume", rio_volume), ("Maior taxa", rio_rate)]:
-    row = rio.loc[month]
-    print(
-        f"RJ · {label} em {month} · {integer(row['late'])} atrasos em "
-        f"{integer(row['delivered'])} entregas ({percentage(row['rate'])})."
-    )
-maranhao = eligible.loc[eligible["uf"].eq("MA"), "days"]
-print(
-    f"MA · {integer(maranhao.lt(0).sum())} entregas antes da data, "
-    f"{integer(maranhao.eq(0).sum())} no dia e {integer(maranhao.gt(0).sum())} depois, "
-    f"de {integer(len(maranhao))} entregas elegíveis."
+management = prepare_management(payload, prepared["deliveries"])
+projection = {
+    order_id: [order_id, destination, promised, actual, days]
+    for order_id, _, destination, _, _, promised, actual, days, _ in management["orders"]
+}
+assert management["archiveSha256"] == prepared["archiveSha256"]
+assert len(projection) == len(management["orders"])
+assert projection == {delivery[0]: delivery for delivery in prepared["deliveries"]}
+print(f"A visão de gestão preserva as {integer(len(projection))} entregas elegíveis do mesmo ZIP.")
+
+management_periods = pd.DataFrame(
+    [(origin, destination, bought, days) for _, origin, destination, bought, _, _, _, days, _ in management["orders"]],
+    columns=["Origem", "Destino", "Compra", "Dias de atraso"],
 )
+management_periods["Compra"] = pd.to_datetime(management_periods["Compra"], format="%Y-%m-%d")
+current_start, current_end = pd.Timestamp("2018-01-04"), pd.Timestamp("2018-01-31")
+previous_end = current_start - pd.Timedelta(days=1)
+previous_start = previous_end - (current_end - current_start)
+
+examples = []
+for label, scope in [
+    ("Brasil", management_periods),
+    ("SP → CE", management_periods.loc[management_periods["Origem"].eq("SP") & management_periods["Destino"].eq("CE")]),
+]:
+    for window, start, end in [
+        ("Anterior", previous_start, previous_end),
+        ("Selecionado", current_start, current_end),
+    ]:
+        orders_in_period = scope.loc[scope["Compra"].between(start, end)]
+        total = len(orders_in_period)
+        delayed = orders_in_period["Dias de atraso"].gt(0).sum()
+        examples.append({
+            "Recorte": label,
+            "Período": window,
+            "Compras": f"{start:%d/%m/%Y} a {end:%d/%m/%Y}",
+            "Entregas": integer(total),
+            "Atrasos": integer(delayed),
+            "Taxa de atraso": percentage(100 * delayed / total) if total else "—",
+        })
+display(pd.DataFrame(examples))
 
 # %% [markdown]
 # A análise mede pontualidade entre pedidos entregues com as datas necessárias.

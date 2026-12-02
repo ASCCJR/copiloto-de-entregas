@@ -197,7 +197,8 @@ def validate_filters(uf, mes):
 def get_indicators(base_url, uf, mes):
     validate_filters(uf, mes)
     filters = urlencode({"state": uf, "month": mes})
-    result = request_json(Request(f"{base_url.rstrip('/')}/api/indicadores?{filters}"), "API de indicadores", timeout=8)
+    base_url = base_url.rstrip("/").removesuffix("/copiloto")
+    result = request_json(Request(f"{base_url}/api/indicadores?{filters}"), "API de indicadores", timeout=8)
     if any(type(result.get(name)) is not int for name in ("delivered", "late", "early", "onDate")):
         raise ServiceError("API de indicadores: total ou contagem ausente.")
     if "rate" not in result or (result["rate"] is not None and type(result["rate"]) not in (int, float)):

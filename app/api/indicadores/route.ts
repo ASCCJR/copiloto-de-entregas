@@ -1,3 +1,4 @@
+import { dataResponse } from "../../../lib/data-snapshots";
 import { getSummary, readFilters } from "../../../lib/deliveries";
 
 export function GET(request: Request) {
@@ -6,5 +7,5 @@ export function GET(request: Request) {
   if (!filters) {
     return Response.json({ error: "Filtros inválidos. Use UF e período AAAA-MM." }, { status: 400 });
   }
-  return Response.json(getSummary(filters, params.get("timeline") === "true"));
+  return dataResponse(() => getSummary(filters, params.get("timeline") === "true"));
 }

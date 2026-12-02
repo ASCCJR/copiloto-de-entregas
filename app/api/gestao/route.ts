@@ -1,3 +1,4 @@
+import { dataResponse } from "../../../lib/data-snapshots";
 import { DEFAULT_MINIMUM_ROUTE_VOLUME, getManagementSummary, readManagementScope } from "../../../lib/management";
 
 export function GET(request: Request) {
@@ -7,5 +8,5 @@ export function GET(request: Request) {
   if (!scope || !Number.isSafeInteger(minVolume) || minVolume < 0) {
     return Response.json({ error: "Confira as datas da compra, as UFs e o volume mínimo." }, { status: 400 });
   }
-  return Response.json(getManagementSummary(scope, minVolume));
+  return dataResponse(() => getManagementSummary(scope, minVolume));
 }

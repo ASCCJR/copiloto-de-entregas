@@ -59,19 +59,23 @@ O próximo teste de uso seria medir tempo e acerto ao fazer a mesma investigaç�
 
 ## Rodar localmente
 
-Use Node.js 24, pnpm e uv. Acesse `http://localhost:3000/copiloto` após iniciar o servidor.
+Use Node.js 24, pnpm 11 e uv. Rode os comandos na raiz do clone e abra `http://localhost:3000/copiloto`.
 
 ```sh
+uv sync --locked --python 3.12
 uv run --locked python scripts/prepare_data.py
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Para reproduzir a EDA, salve o ZIP original em `data/raw/olist.zip` e execute a partir da raiz do projeto.
+O preparo usa o ZIP em `data/raw/olist.zip` e gera as duas bases do painel. Se o arquivo estiver ausente, o script tenta baixar a **versão 2** da Olist no Kaggle e salva o ZIP nesse caminho. Caso o download falhe, salve ali o arquivo original e repita o preparo. [Fonte da Olist e detalhes do preparo](docs/guia-tecnico.md#preparação-dos-dados-e-reprodução-da-eda)
+
+### Reproduzir a EDA
+
+Depois de instalar as dependências e preparar os dados com os dois comandos `uv` acima, rode na raiz do clone.
 
 ```sh
-uv sync --locked --python 3.12
 uv run --locked python -m jupytext --from py:percent --to notebook --set-kernel python3 --execute notebooks/eda_entregas.py
 ```
 
-Configuração do chat, fonte dos dados, testes, avaliação do RAG e publicação estão no [guia técnico](docs/guia-tecnico.md).
+A fonte é `notebooks/eda_entregas.py`. O comando recria e executa o `.ipynb` a partir dela. O painel e o notebook funcionam com os dados da Olist. A chave de API é necessária para as consultas ao chat e ao RAG. [Configuração, testes e publicação](docs/guia-tecnico.md)

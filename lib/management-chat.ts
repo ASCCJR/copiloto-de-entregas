@@ -6,7 +6,7 @@ import type { ChatConfiguration } from "./chat-settings";
 import { isDelayThreshold, isOrderSort, isOrderStatus } from "./deliveries";
 import {
   DEFAULT_MINIMUM_ROUTE_VOLUME, getManagementOrders, getManagementSummary, getPreviousPeriod,
-  readManagementScope, ROUTE_VOLUME_OPTIONS,
+  readManagementScope,
 } from "./management";
 import type { ManagementMetrics, ManagementOrder, ManagementOrderView, ManagementScope } from "./management-types";
 import { dateLabel, decimals, integers, rateLabel, share } from "./presentation";
@@ -83,7 +83,7 @@ export function parseManagementChatRequest(body: unknown): ManagementChatRequest
     || !isDelayThreshold(view.minDelay)) return null;
   const scope = readScope(view);
   const minVolume = body.minVolume ?? DEFAULT_MINIMUM_ROUTE_VOLUME;
-  if (!scope || typeof minVolume !== "number" || !ROUTE_VOLUME_OPTIONS.includes(minVolume)) return null;
+  if (!scope || typeof minVolume !== "number" || !Number.isSafeInteger(minVolume) || minVolume < 0) return null;
   return {
     question,
     view: { ...scope, status: view.status, sort: view.sort, minDelay: view.minDelay },
@@ -157,20 +157,25 @@ function applyTool(name: string, args: Fields, { view, minVolume }: ManagementCh
     );
   }
 
-  const { current, previous, previousPeriod, delta, routes, diagnosis } = getManagementSummary(selected, minVolume);
+  const { current, previous, previousPeriod, withinPurchaseHistory, delta, routes, diagnosis } =
+    getManagementSummary(selected, minVolume);
+  const historyNotice = withinPurchaseHistory.current && withinPurchaseHistory.previous
+    ? "" : " A comparação inclui datas fora do histórico de compras da base.";
   if (name === "comparar_periodos") {
     if (args.mode === "route") {
       const route = routes[0];
       if (!route) return { answer: `${context}. Nenhuma rota teve alta com entregas comparáveis nos dois períodos e o mínimo de ${minVolume} selecionado.` };
       return evidence(
-        `${context}. ${originName(route.origin)} → ${route.destination} teve a maior alta (+${decimals.format(route.delta)} p.p.). Foram ${lateRate(route.current)}, ante ${lateRate(route.previous)} de ${dates(previousPeriod)}.`,
+        `${context}. ${originName(route.origin)} → ${route.destination} teve a maior alta (+${decimals.format(route.delta)} p.p.). Foram ${lateRate(route.current)}, ante ${lateRate(route.previous)} de ${dates(previousPeriod)}.${historyNotice}`,
         { ...lateView, origin: route.origin, destination: route.destination },
       );
     }
     if (delta === null) return { answer: `${context}. A comparação exige entregas elegíveis nos dois períodos.` };
-    const change = `${delta > 0 ? "+" : ""}${decimals.format(delta)} p.p.`;
+    const magnitude = decimals.format(Math.abs(delta));
+    const sign = magnitude === "0" ? "" : delta > 0 ? "+" : "-";
+    const change = `${sign}${magnitude} p.p.`;
     return evidence(
-      `${context}. Foram ${lateRate(current)}, ante ${lateRate(previous)} de ${dates(previousPeriod)}. Variação de ${change}`,
+      `${context}. Foram ${lateRate(current)}, ante ${lateRate(previous)} de ${dates(previousPeriod)}. Variação de ${change}${historyNotice}`,
       lateView,
     );
   }
@@ -183,7 +188,7 @@ function applyTool(name: string, args: Fields, { view, minVolume }: ManagementCh
     const statistic = args.statistic === "median" ? "median" : "mean";
     const days = (value: number | null) => value === null ? "—" : `${decimals.format(value)} ${value === 1 ? "dia" : "dias"}`;
     return evidence(
-      `${context}. Pela ${statistic === "median" ? "mediana" : "média"}, de ${dates(previousPeriod)} para o período selecionado, compra até coleta passou de ${days(previousStages.purchaseToCollection[statistic])} para ${days(currentStages.purchaseToCollection[statistic])}, e coleta até entrega de ${days(previousStages.collectionToDelivery[statistic])} para ${days(currentStages.collectionToDelivery[statistic])}. Amostra de ${integers.format(previousStages.sample)} e ${integers.format(currentStages.sample)} pedidos, respectivamente.`,
+      `${context}. Pela ${statistic === "median" ? "mediana" : "média"}, de ${dates(previousPeriod)} para o período selecionado, compra até coleta passou de ${days(previousStages.purchaseToCollection[statistic])} para ${days(currentStages.purchaseToCollection[statistic])}, e coleta até entrega de ${days(previousStages.collectionToDelivery[statistic])} para ${days(currentStages.collectionToDelivery[statistic])}. Amostra de ${integers.format(previousStages.sample)} e ${integers.format(currentStages.sample)} pedidos, respectivamente.${historyNotice}`,
       { ...lateView, status: "all", sort: "recent" },
     );
   }
