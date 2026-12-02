@@ -15,15 +15,15 @@ const hooks = registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { POST } = await import("../app/api/chat/route.ts");
+const { GET: getChatStatus, POST } = await import("../app/api/chat/route.ts");
 const { GET: getManagement } = await import("../app/api/gestao/route.ts");
 const { GET: getHistory } = await import("../app/api/indicadores/route.ts");
 hooks.deregister();
 
 function configuredChat(t) {
   const state = {
-    NODE_ENV: "development", OPENAI_API_KEY: "test-openai",
-    COPILOTO_CHAT_MODEL: undefined, OPENAI_MODEL: undefined,
+    NODE_ENV: "development", COPILOTO_CHAT_MODEL: "gpt-5.4-mini-2026-03-17",
+    COPILOTO_CHAT_CREDENTIAL: "openai:test-openai",
     BLOB_STORE_ID: undefined, BLOB_READ_WRITE_TOKEN: undefined,
   };
   const previous = Object.keys(state).map((key) => [key, process.env[key]]);
@@ -42,6 +42,18 @@ function configuredChat(t) {
 function request(body) {
   return new Request("http://localhost/api/chat", { method: "POST", body, duplex: "half" });
 }
+
+test("disables the API before contacting a provider with a mismatched credential", async (t) => {
+  configuredChat(t);
+  process.env.COPILOTO_CHAT_MODEL = "gemini-3.5-flash-lite";
+  const provider = t.mock.method(globalThis, "fetch", () => {
+    throw new Error("Unexpected provider call");
+  });
+
+  assert.deepEqual(await getChatStatus().json(), { configured: false });
+  assert.equal((await POST(request("{}"))).status, 503);
+  assert.equal(provider.mock.callCount(), 0);
+});
 
 test("limits the streamed chat body and preserves the text limit", async (t) => {
   configuredChat(t);

@@ -70,6 +70,8 @@ pnpm dev
 
 O preparo usa o ZIP em `data/raw/olist.zip` e gera as duas bases do painel. Se o arquivo estiver ausente, o script tenta baixar a **versão 2** da Olist no Kaggle e salva o ZIP nesse caminho. Caso o download falhe, salve ali o arquivo original e repita o preparo. [Fonte da Olist e detalhes do preparo](docs/guia-tecnico.md#preparação-dos-dados-e-reprodução-da-eda)
 
+Para habilitar o chat local, copie o `.env.example` para `.env.local` e preencha o modelo e a credencial do provedor. [Exemplo de configuração](.env.example) · [Configuração e testes do chat](docs/guia-tecnico.md#configuração-e-testes-do-chat)
+
 ### Reproduzir a EDA
 
 Depois de instalar as dependências e preparar os dados com os dois comandos `uv` acima, rode na raiz do clone.
@@ -80,4 +82,4 @@ uv run --locked python -m jupytext --from py:percent --to notebook --set-kernel 
 
 A fonte é `notebooks/eda_entregas.py`. O comando recria e executa o `.ipynb` a partir dela. Para editar ou revisar notebooks com o Codex, abra o clone e selecione `$jupytext-notebooks` do repositório. [Skill Jupytext do projeto](.agents/skills/jupytext-notebooks/SKILL.md)
 
-A chave de API é necessária para as consultas ao chat e ao RAG. [Configuração, testes e publicação](docs/guia-tecnico.md)
+O guia técnico descreve a preparação dos dados, as APIs, a configuração do RAG local e a publicação. [Guia técnico](docs/guia-tecnico.md)

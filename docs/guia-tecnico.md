@@ -37,9 +37,14 @@ Nas rotas de pedidos, `status` aceita `all`, `early`, `onDate`, `byDate` ou `lat
 
 O chat web tem adaptadores para OpenAI e Gemini. Os adaptadores usam um formato comum para a consulta selecionada e o consumo de tokens. Para integrar um provedor como Groq, implemente esse contrato e registre um perfil com modelo, limites e preços por token. [Contrato do adaptador](../lib/chat-provider.ts) · [Perfis disponíveis](../lib/chat-settings.ts)
 
-Em `pnpm dev`, configure `OPENAI_API_KEY` no ambiente ou em `.env.local` e reinicie o servidor. O modelo padrão é `gpt-5.4-mini-2026-03-17`. Para desenvolver com Gemini, defina `COPILOTO_CHAT_MODEL=gemini-3.5-flash-lite` e `GEMINI_API_KEY`. Com o chat configurado, o painel exibe o modelo ativo.
+Para habilitar o chat local, copie o [`.env.example`](../.env.example) para `.env.local` e preencha o modelo e a credencial. Reinicie o servidor para aplicar a configuração.
 
-Em ambiente local sem medição de orçamento, `OPENAI_MODEL` permite testar outro modelo quando `COPILOTO_CHAT_MODEL` estiver ausente. O modelo deve aceitar chamadas de função na Responses API com `reasoning.effort` igual a `low`.
+| Provedor | `COPILOTO_CHAT_MODEL` | Formato de `COPILOTO_CHAT_CREDENTIAL` |
+| --- | --- | --- |
+| OpenAI | `gpt-5.4-mini-2026-03-17` | `openai:<chave>` |
+| Google Gemini | `gemini-3.5-flash-lite` | `gemini:<chave>` |
+
+O modelo seleciona o adaptador e o perfil de preços. O servidor só consulta o provedor se o prefixo da credencial corresponder ao perfil selecionado. O chat fica indisponível quando falta uma das variáveis, o modelo está fora do catálogo ou o provedor da credencial é incompatível. O painel exibe o nome do modelo quando o chat está configurado.
 
 ```sh
 pnpm check
@@ -86,13 +91,15 @@ Use `--url` para apontar para a URL base da API ou para a página terminada em `
 
 Gere as bases antes do deploy. O envio pela CLI inclui os dois JSONs derivados e exclui o ZIP original. Se optar por uma integração Git, gere as bases antes de executar o build, pois os JSONs ficam fora do Git. No primeiro uso da CLI, autentique-se e vincule o clone a um projeto da sua conta. [Arquivos enviados no deploy](../.vercelignore)
 
+Configure `COPILOTO_CHAT_MODEL` e `COPILOTO_CHAT_CREDENTIAL` nas variáveis de ambiente da Vercel antes de fazer o deploy. Marque `COPILOTO_CHAT_CREDENTIAL` como sensível. O chat em modo de produção, inclusive em `pnpm start` local, também requer `COPILOTO_PUBLIC_CHAT=enabled` e Blob privada com acesso configurado. O contador indisponível bloqueia novas chamadas ao provedor.
+
 ```sh
 pnpm dlx vercel link
 pnpm dlx vercel deploy --prod --skip-domain
 pnpm dlx vercel promote <id-do-deploy>
 ```
 
-Promova o deploy depois de conferi-lo. As credenciais ficam nas variáveis sensíveis da Vercel. O chat em modo de produção, inclusive em `pnpm start` local, requer `COPILOTO_PUBLIC_CHAT=enabled`, chave do provedor e Blob privada com acesso configurado. O contador indisponível bloqueia novas chamadas ao provedor.
+Promova o deploy depois de conferi-lo.
 
 - O teto do servidor é de **US$ 5 por mês civil em UTC**. Cada chamada reserva o custo máximo antes de consultar o modelo. Quando a API retorna o uso, o servidor ajusta a reserva ao custo contabilizado. Uma resposta incerta conserva a reserva. Uma troca de provedor preserva o saldo do mês. [Escrita condicional no Vercel Blob](https://vercel.com/docs/vercel-blob#conditional-writes)
 - A regra de firewall de produção limita `POST /api/chat` a cinco requisições por IP em uma janela fixa de 60 segundos, com resposta `429` acima do limite. [Rate limiting na Vercel](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)

@@ -1,6 +1,6 @@
-const PROVIDERS = {
-  openai: { name: "OpenAI", apiKeyVariable: "OPENAI_API_KEY" },
-  gemini: { name: "Google", apiKeyVariable: "GEMINI_API_KEY" },
+const PROVIDER_NAMES = {
+  openai: "OpenAI",
+  gemini: "Google",
 } as const;
 
 export type ChatPricing = {
@@ -11,29 +11,27 @@ export type ChatPricing = {
 };
 
 type ChatModel = {
-  provider: keyof typeof PROVIDERS;
+  provider: keyof typeof PROVIDER_NAMES;
   id: string;
   name: string;
   pricing: ChatPricing;
 };
 
 // Prices use standard text rates without cache discounts, in USD billionths per token.
-// https://developers.openai.com/api/docs/models/gpt-5.4-mini
-const DEFAULT_CHAT_MODEL = {
-  provider: "openai",
-  id: "gpt-5.4-mini-2026-03-17",
-  name: "GPT-5.4 mini",
-  pricing: {
-    maxInputTokens: 400_000,
-    maxOutputTokens: 900,
-    inputNanodollarsPerToken: 750,
-    outputNanodollarsPerToken: 4_500,
-  },
-} as const satisfies ChatModel;
-
-// https://aistudio.google.com/docs/models/gemini-3.5-flash-lite
 const CHAT_MODELS: readonly ChatModel[] = [
-  DEFAULT_CHAT_MODEL,
+  // https://developers.openai.com/api/docs/models/gpt-5.4-mini
+  {
+    provider: "openai",
+    id: "gpt-5.4-mini-2026-03-17",
+    name: "GPT-5.4 mini",
+    pricing: {
+      maxInputTokens: 400_000,
+      maxOutputTokens: 900,
+      inputNanodollarsPerToken: 750,
+      outputNanodollarsPerToken: 4_500,
+    },
+  },
+  // https://aistudio.google.com/docs/models/gemini-3.5-flash-lite
   {
     provider: "gemini",
     id: "gemini-3.5-flash-lite",
@@ -60,20 +58,16 @@ export function getChatConfiguration(): ChatConfiguration | null {
   if (production && (process.env.COPILOTO_PUBLIC_CHAT !== "enabled" || !budgeted)) return null;
 
   const selected = process.env.COPILOTO_CHAT_MODEL?.trim();
-  let model = selected ? CHAT_MODELS.find(({ id }) => id === selected) : DEFAULT_CHAT_MODEL;
+  const model = CHAT_MODELS.find(({ id }) => id === selected);
   if (!model) return null;
 
-  // Preserve the legacy OpenAI override for local, unmetered experiments.
-  const localModel = !selected && !production && !budgeted && process.env.OPENAI_MODEL?.trim();
-  if (localModel && localModel !== DEFAULT_CHAT_MODEL.id) {
-    const match = /^gpt-(\d+(?:\.\d+)?)(?:-(mini|nano|pro))?(?:-\d{4}-\d{2}-\d{2})?$/.exec(localModel);
-    const name = match ? `GPT-${match[1]}${match[2] ? ` ${match[2]}` : ""}` : localModel;
-    model = { ...DEFAULT_CHAT_MODEL, id: localModel, name };
-  }
+  // Bind the secret to its provider even if the configured model changes.
+  const prefix = `${model.provider}:`;
+  const credential = process.env.COPILOTO_CHAT_CREDENTIAL?.trim();
+  if (!credential?.startsWith(prefix)) return null;
 
-  const provider = PROVIDERS[model.provider];
-  const apiKey = process.env[provider.apiKeyVariable]?.trim();
-  return apiKey ? { model, providerName: provider.name, apiKey, budgeted } : null;
+  const apiKey = credential.slice(prefix.length).trim();
+  return apiKey ? { model, providerName: PROVIDER_NAMES[model.provider], apiKey, budgeted } : null;
 }
 
 export function getChatModelAttribution() {
